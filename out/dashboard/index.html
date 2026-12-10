@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Radar — pre-token protocols ranked by comparable value</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#board">Skip to the board</a>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Token Radar</h1>
+        <p class="tagline">Protocols with no token on record, ranked by what comparable tokens imply</p>
+      </div>
+    </div>
+    <div class="snapshot" id="snapshot"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="stats" id="stats" aria-label="Board summary"></section>
+
+  <section class="panel board-panel" id="board" tabindex="-1">
+    <div class="panel-head">
+      <div>
+        <h2>The board</h2>
+        <p class="sub" id="board-sub">Loading the sealed snapshot…</p>
+      </div>
+      <div class="legend">
+        <span><i class="dot watch" aria-hidden="true"></i>Watchlist</span>
+        <span><i class="dot early" aria-hidden="true"></i>Early radar</span>
+      </div>
+    </div>
+
+    <div class="controls" role="search">
+      <label class="field grow">
+        <span>Search</span>
+        <input id="q" type="search" placeholder="Name, slug, chain or category" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Category</span>
+        <select id="category"><option value="all">All categories</option></select>
+      </label>
+      <label class="field">
+        <span>TVL band</span>
+        <select id="tvl">
+          <option value="all">Any TVL</option>
+          <option value="lt50">Under $50M</option>
+          <option value="50-150">$50M – $150M</option>
+          <option value="150-500">$150M – $500M</option>
+          <option value="500-1000">$500M – $1B</option>
+          <option value="gt1000">$1B and up</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Implied value</span>
+        <select id="implied">
+          <option value="all">Any value</option>
+          <option value="lt10">Under $10M</option>
+          <option value="10-50">$10M – $50M</option>
+          <option value="50-200">$50M – $200M</option>
+          <option value="200-1000">$200M – $1B</option>
+          <option value="gt1000">$1B and up</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Sort by</span>
+        <select id="sort">
+          <option value="rank">Rank (implied value)</option>
+          <option value="tvl">TVL, largest first</option>
+          <option value="change">7-day change</option>
+          <option value="multiple">Peer multiple</option>
+          <option value="name">Name, A–Z</option>
+        </select>
+      </label>
+      <button id="clear" class="ghost" type="button">Reset</button>
+    </div>
+
+    <div class="resultbar">
+      <p id="count" aria-live="polite"></p>
+      <div id="chips" class="chips"></div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="board">
+        <thead>
+          <tr>
+            <th class="num">#</th>
+            <th>Protocol</th>
+            <th>Category</th>
+            <th>Chains</th>
+            <th class="num">TVL</th>
+            <th class="num">7d</th>
+            <th class="num" title="Median market-cap/TVL of the comparable set">Peer multiple</th>
+            <th class="num">Implied value</th>
+            <th class="chev" aria-label="Open detail"></th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <p class="empty" id="empty" hidden>No protocol matches these filters. Reset one of them to widen the board.</p>
+    </div>
+  </section>
+
+  <section class="method" aria-label="Method">
+    <div class="panel">
+      <h2>Who is on the board</h2>
+      <p>Every protocol whose DefiLlama record carries <strong>no token</strong> (no market cap, CoinGecko id or ticker). The house watchlist is always covered; the rows below its $50M floor are the early radar.</p>
+      <p class="muted">Left out: bridges, canonical bridges, liquid staking and restaking, restaked BTC, CEX venues, versioned pools, and names that are wrapped, staked or an exchange product. Those are wrappers of a token that already trades, not a protocol waiting on its own.</p>
+      <div id="exclusions" class="exclusions"></div>
+    </div>
+    <div class="panel">
+      <h2>How the value is estimated</h2>
+      <p>Each pre-token protocol is matched to tokenized protocols that look like it. Their median <strong>market cap ÷ TVL</strong> becomes its multiple.</p>
+      <ol class="steps">
+        <li>Same category, TVL within 0.2×–5× of the protocol <span class="muted">(first choice)</span></li>
+        <li>Same category, any TVL</li>
+        <li>Related category group, TVL within 0.2×–5×</li>
+        <li>Related category group, TVL within 0.05×–20×</li>
+        <li>Any category, TVL within 0.25×–4×</li>
+        <li>All tokenized comparables <span class="muted">(last resort)</span></li>
+      </ol>
+      <p>At least three peers are required before a step is used. The median is clipped to 0.03×–5× to keep one outlier from carrying a row.</p>
+      <pre class="formula">implied = TVL
+        × peer median (mcap ÷ TVL)     clipped 0.03 – 5
+        × growth multiplier            1 + clamp(7d, -50, 80)% × 0.15
+        × maturity multiplier          0.85 + min(age, 1095)/1095 × 0.15
+                                       (0.9 when age is unknown)</pre>
+      <p class="muted">The multiple carries the claim. Growth and age only tilt it: a +100% week adds +15%, and an old protocol matures from 0.85 toward 1.0. Every row shows its own peers, median, range and multipliers.</p>
+    </div>
+    <div class="panel">
+      <h2>What this is not</h2>
+      <ul class="caveats">
+        <li><strong>Not a price target.</strong> Implied value is this entry's estimate, not a promise and not make.fun's view.</li>
+        <li><strong>No launch is confirmed.</strong> A protocol recording no token may still have one DefiLlama does not carry; a future token, snapshot or airdrop is unconfirmed.</li>
+        <li><strong>Market cap, not FDV.</strong> The snapshot carries no fully diluted valuation, so the multiple is market cap ÷ TVL, never labelled FDV.</li>
+        <li><strong>Snapshot only.</strong> TVL, market cap and 7-day change are the sealed 2026-11-14 fetch. Farm steps are operational; campaign terms are marked unconfirmed.</li>
+      </ul>
+      <p class="source" id="source"></p>
+    </div>
+  </section>
+
+  <section class="panel ref-panel">
+    <details id="reference">
+      <summary>
+        <span>Tokenized reference set</span>
+        <span class="muted" id="ref-count"></span>
+      </summary>
+      <p class="sub">Non-CEX protocols whose tokens already trade. They are not ranked here; they are the market evidence behind every multiple on the board.</p>
+      <div class="table-wrap ref-wrap">
+        <table class="board ref">
+          <thead>
+            <tr><th>Protocol</th><th>Category</th><th class="num">TVL</th><th class="num">Market cap</th><th class="num">Mcap ÷ TVL</th></tr>
+          </thead>
+          <tbody id="ref-rows"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <footer class="foot">
+    <span>Token Radar · model <span id="model-version"></span></span>
+    <span>Values are estimates built only from the sealed snapshot.</span>
+  </footer>
+</main>
+
+<div class="overlay" id="overlay" hidden>
+  <div class="detail" role="dialog" aria-modal="true" aria-labelledby="d-name" id="detail">
+    <button class="close" id="close" type="button" aria-label="Close detail">×</button>
+    <div id="detail-body"></div>
+  </div>
+</div>
+
+<script src="../data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
